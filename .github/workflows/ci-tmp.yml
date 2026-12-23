@@ -1,0 +1,32 @@
+name: ci-tmp
+on:
+  push:
+    branches: ['ci/**']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [fix, old-code, base-full]
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod}
+      - if: matrix.case == 'old-code'
+        run: |
+          git checkout 9f61e60ca5f729added4e599fc802ef7067c0053 -- csvtk/cmd/xlsx2csv.go csvtk/cmd/splitxlsx.go
+          go test ./csvtk/cmd -run 'XLSX' -v
+      - if: matrix.case == 'base-full'
+        run: |
+          git checkout -q 9f61e60ca5f729added4e599fc802ef7067c0053
+          go vet ./... ; go test ./...
+      - if: matrix.case == 'fix'
+        run: |
+          test -z "$(gofmt -l csvtk/cmd/xlsx2csv.go csvtk/cmd/splitxlsx.go csvtk/cmd/xlsx2csv_test.go)"
+          go vet ./csvtk/cmd
+          go test ./csvtk/cmd -run 'XLSX' -v
+          go test ./...
