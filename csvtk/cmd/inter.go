@@ -80,6 +80,7 @@ Attention:
 
 		keysMaps := make(map[string]bool, 10000)
 		valuesMaps := make(map[string][]string) // store selected columns of first file
+		keys := make([]string, 0, 10000)        // keys in the order of the first file
 		var selectedColnames []string
 		var hasHeaderLine bool
 
@@ -129,6 +130,9 @@ Attention:
 				key = encodeFields(record.Selected, ignoreCase)
 
 				if firstFile {
+					if _, ok = keysMaps[key]; !ok {
+						keys = append(keys, key)
+					}
 					keysMaps[key] = false
 
 					valuesMaps[key] = record.Selected
@@ -175,8 +179,10 @@ Attention:
 		if hasHeaderLine && !config.NoOutHeader {
 			checkError(writer.Write(selectedColnames))
 		}
-		for key := range keysMaps {
-			checkError(writer.Write(valuesMaps[key]))
+		for _, key := range keys {
+			if _, ok = keysMaps[key]; ok {
+				checkError(writer.Write(valuesMaps[key]))
+			}
 		}
 
 	},
