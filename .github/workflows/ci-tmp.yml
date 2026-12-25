@@ -1,0 +1,40 @@
+name: ci-tmp
+on:
+  push:
+    branches: ['ci/inter-output-order']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [fix, old-code, base-full]
+    env:
+      BASE: 9f6b1ffd7f6e3b66449b7707d1bcf0fc22f2f076
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod}
+      - name: old code must fail the new test
+        if: matrix.case == 'old-code'
+        run: |
+          git checkout -q "$BASE" -- csvtk/cmd/inter.go
+          go vet ./csvtk/cmd
+          if go test ./csvtk/cmd -run '^TestInterOutputOrder$' -count=20 -v > old.log 2>&1; then cat old.log; exit 1; fi
+          head -20 old.log
+          test "$(grep -c '^--- FAIL: TestInterOutputOrder' old.log)" = 20
+          test "$(grep -c '^    --- FAIL: TestInterOutputOrder/' old.log)" = 60
+      - if: matrix.case == 'base-full'
+        run: |
+          git checkout -q "$BASE"
+          go vet ./...
+          go test ./...
+      - if: matrix.case == 'fix'
+        run: |
+          test -z "$(gofmt -l csvtk/cmd/inter.go csvtk/cmd/inter_test.go)"
+          go vet ./...
+          go test ./csvtk/cmd -run '^TestInterOutputOrder$' -count=20 -v
+          go test ./...
